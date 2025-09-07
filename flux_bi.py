@@ -13,13 +13,14 @@ import time
 # TRELLIS imports for 3D generation
 import sys
 import os
-sys.path.append("/mnt/vdb/t23/TRELLIS")
 
 # Set TRELLIS environment variables
 os.environ['SPCONV_ALGO'] = 'native'
 os.environ['ATTN_BACKEND'] = 'flash_attn'
 
 try:
+    # Import TRELLIS from local directory to avoid circular import
+    sys.path.insert(0, "/mnt/vdb/t23/TRELLIS")
     from trellis.pipelines import TrellisImageTo3DPipeline
     import trimesh
     TRELLIS_AVAILABLE = True
@@ -312,11 +313,23 @@ else:
 # ----------------------------
 # 4️⃣ Prompt & generation parameters
 # ----------------------------
-prompt = "Humanoid robot" +"." + " It is isolated object, black background, like a 3D asset preview, fully visible, no cropping, isometric view, entire figure and whole object in frame." + "3D game ready style."
+prompt = "flamethrower with orange flames and black nozzle" +"." + " It is isolated object, black background, like a 3D asset preview, fully visible from end to end, no cropping, isometric, full front view, entire figure and whole object in frame." + "3D game ready style."
 height, width = 512, 512
 num_steps = 25
+
+# Generate random seed for each run
+import random
+random_seed = random.randint(0, 2**32 - 1)
+print(f"🎲 Using random seed: {random_seed}")
+
+# Use fixed filename to overwrite each time
+output_prefix = "flux_trellis_3d"
+
+# Fixed parameters for consistent quality
 guidance_scale = 7.5
-generator = torch.Generator(device="cuda").manual_seed(42)
+num_steps = 25
+
+generator = torch.Generator(device="cuda").manual_seed(random_seed)
 
 # ----------------------------
 # 5️⃣ Generate image with FLUX
@@ -365,6 +378,18 @@ bg_removal_time = time.time()
 print(f"Background removal done in {bg_removal_time - flux_time:.2f} seconds")
 
 # ----------------------------
+# 7️⃣ Save the background-removed image
+# ----------------------------
+if use_rembg_optimized:
+    # Background removal returns RGBA PIL Image, save directly  
+    rgba_result.save("flux_final_rgba.png")
+else:
+    # Use OpenCV to save
+    cv2.imwrite("flux_final_rgba.png", rgba_image)
+
+print("✅ Background-removed image saved as flux_final_rgba.png")
+
+# ----------------------------
 # 8️⃣ Generate 3D asset (Demo with trimesh)
 # ----------------------------
 print(f"DEBUG: use_trellis_3d = {use_trellis_3d}, trellis_pipeline = {trellis_pipeline is not None}")
@@ -373,21 +398,21 @@ if use_trellis_3d and trellis_pipeline is not None:
     try:
         print("Starting 3D mesh generation...")
         
-        # Save the background-removed image for reference
+        # Use the saved background-removed image
         image_path = "flux_final_rgba.png"
         
         # Generate 3D assets using TRELLIS
-        success, message = generate_trellis_3d(image_path, "flux_trellis_3d", trellis_pipeline)
+        success, message = generate_trellis_3d(image_path, output_prefix, trellis_pipeline)
         
         trellis_time = time.time()
         
         if success:
             print(f"3D generation done in {trellis_time - bg_removal_time:.2f} seconds")
-            print("✅ Gaussian splatting PLY saved as flux_trellis_3d.ply")
+            print(f"✅ Gaussian splatting PLY saved as {output_prefix}.ply")
             print(f"📊 {message}")
             use_3d_generated = True
         else:
-            print(f"3D generation failed: {message}")
+            print(f"❌ 3D generation failed: {message}")
             use_3d_generated = False
         
     except Exception as e:
@@ -400,16 +425,6 @@ else:
     use_3d_generated = False
 
 # ----------------------------
-# 9️⃣ Save final 2D image
-# ----------------------------
-if use_rembg_optimized:
-    # Background removal returns RGBA PIL Image, save directly  
-    rgba_result.save("flux_final_rgba.png")
-else:
-    # Use OpenCV to save
-    cv2.imwrite("flux_final_rgba.png", rgba_image)
-
-# ----------------------------
 # 🎯 Pipeline Summary
 # ----------------------------
 print("\n" + "="*50)
@@ -418,7 +433,7 @@ print("="*50)
 print(f"📷 2D Image: flux_final_rgba.png")
 if use_3d_generated:
     print(f"🎮 3D Asset Generated:")
-    print(f"   • flux_trellis_3d.ply (Gaussian splatting)")
+    print(f"   • {output_prefix}.ply (Gaussian splatting)")
     print(f"⏱️  Total pipeline time: {trellis_time - start_time:.2f} seconds")
     print(f"   • FLUX generation: {flux_time - start_time:.2f}s")
     print(f"   • Background removal: {bg_removal_time - flux_time:.2f}s") 
