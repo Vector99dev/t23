@@ -12,7 +12,7 @@ import os
 # EDIT THESE VARIABLES TO VALIDATE YOUR PLY FILE
 # =============================================================================
 PLY_FILE = "/mnt/vdb/t23/scripts/flux_clip_guided_3d.ply"  # Your PLY file name
-PROMPT = "gold locket with heart-shaped frame for jewelry."  # Your prompt here
+PROMPT = "metallic suitcase with blue wheels."  # Your prompt here
 
 def validate_ply():
     """Validate PLY file with the configured prompt"""

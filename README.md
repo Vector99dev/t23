@@ -119,8 +119,24 @@ slat_sampler_params={
 - **CLIP Model**: ConvNeXt Large D (75.9% vs 62.9% ImageNet accuracy)
 - **Better Alignment**: Same model as validation system
 
-## 📁 Output Files
+## 📁 Model Files and Output
 
+### Model Files
+The pipeline uses the following model files (automatically downloaded by setup script):
+
+**TRELLIS Model Directory (`trellis_model/`)**:
+- `pipeline.json`: TRELLIS pipeline configuration
+- `slat_enc_swin8_B_64l8_fp16.*`: SLAT encoder model files
+- `slat_flow_img_dit_L_64l8p2_fp16.*`: SLAT flow model files  
+- `slat_dec_gs_swin8_B_64l8gs32_fp16.*`: SLAT Gaussian splatting decoder
+- `slat_dec_mesh_swin8_B_64l8m256c_fp16.*`: SLAT mesh decoder
+- `ss_enc_conv3d_16l8_fp16.*`: Sparse structure encoder
+- `ss_flow_img_dit_L_16l8_fp16.*`: Sparse structure flow model
+- `ss_dec_conv3d_16l8_fp16.*`: Sparse structure decoder
+
+**Model Download**: The setup script automatically downloads these models (~14GB total).
+
+### Output Files
 - `flux_clip_guided_image.png` - High-quality 2D image
 - `flux_clip_guided_3d.ply` - 3D Gaussian splatting file
 - `flux_clip_guided_YYYYMMDD_HHMMSS.log` - Detailed execution log
@@ -171,10 +187,11 @@ sparse_structure_sampler_params={
    git submodule update --init --recursive
    ```
 
-3. **Model Loading Failures**:
+3. **TRELLIS Model Loading Failures**:
    - Check that `trellis_model/` directory exists
-   - Verify model files are downloaded correctly
-   - Check GPU memory availability
+   - Verify all model files are downloaded correctly (run setup script)
+   - Check GPU memory availability (40GB+ VRAM recommended)
+   - Ensure TRELLIS repository is properly cloned and submodules initialized
 
 4. **CLIP Guidance Issues**:
    - Set `use_clip_guidance = False` for maximum quality

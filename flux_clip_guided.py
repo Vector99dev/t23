@@ -110,7 +110,7 @@ except ImportError:
     print("⚠️ xformers not available, using standard attention")
 
 # Your updated prompt
-base_prompt = "gold locket with heart-shaped frame for jewelry."
+base_prompt = "metallic suitcase with blue wheels."
 prompt = base_prompt + ". Single object. RBNBICN. A 3D Video Game object in white background, isometric perspective, neutral soft lighting, no reflections on the surface of the object, no shadows on the surface of the object, no dark area under the object, not touching any surface."
 
 print(f"📝 Prompt: {prompt}")
@@ -625,7 +625,7 @@ if use_trellis_3d and trellis_pipeline is not None:
                 preprocess_image=True,  # This enables TRELLIS's built-in background removal
                 sparse_structure_sampler_params={
                     "steps": 25,
-                    "cfg_strength": 2.0,
+                    "cfg_strength": 6.0,
                     "cfg_interval": [0.3, 1.0],
                     "rescale_t": 3.0,
                 },

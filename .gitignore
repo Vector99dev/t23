@@ -163,6 +163,9 @@ models/
 checkpoints/
 weights/
 
+# TRELLIS model directory (downloaded separately)
+trellis_model/
+
 # Large data files
 *.zip
 *.tar.gz

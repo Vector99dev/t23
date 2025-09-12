@@ -8,6 +8,7 @@ Get up and running with the Enhanced FLUX + TRELLIS Pipeline in minutes!
 - NVIDIA GPU with CUDA support (40GB+ VRAM recommended)
 - Miniconda or Anaconda
 - Python 3.10
+- ~15GB free disk space (for model files)
 
 ### One-Command Setup
 ```bash
@@ -20,9 +21,19 @@ chmod +x setup_environment.sh
 # Activate environment
 source activate_env.sh
 
+# Verify TRELLIS model setup (optional)
+python verify_trellis_model.py
+
 # Run the pipeline
 python flux_clip_guided.py
 ```
+
+### What Gets Downloaded
+The setup script automatically downloads:
+- **FLUX model**: ~12GB (from Hugging Face)
+- **TRELLIS model**: ~14GB (to `trellis_model/` directory)
+- **CLIP models**: ~1GB (ConvNeXt Large D + LAION-2B)
+- **Python dependencies**: ~2GB
 
 ## 📋 Available Scripts
 
@@ -158,17 +169,54 @@ git submodule update --init --recursive
 "magical wizard with crystal staff"
 ```
 
+## 🔧 Troubleshooting
+
+### Common Issues
+
+**1. TRELLIS Model Not Found**
+```bash
+# Verify model files are downloaded
+python verify_trellis_model.py
+
+# Re-run setup if needed
+./setup_environment.sh
+```
+
+**2. GPU Memory Issues**
+```bash
+# Check GPU memory
+nvidia-smi
+
+# Reduce resolution in flux_clip_guided.py
+height, width = 512, 512  # Instead of 1024, 1024
+```
+
+**3. TRELLIS Import Errors**
+```bash
+# Initialize TRELLIS submodules
+cd /mnt/vdb/t23/TRELLIS
+git submodule update --init --recursive
+```
+
+**4. Model Download Issues**
+```bash
+# Manual download of TRELLIS model
+huggingface-cli download microsoft/TRELLIS-image-large --local-dir trellis_model
+```
+
 ## 📖 Next Steps
 
-1. **Read the full documentation**: [README.md](README.md)
-2. **Learn about configuration**: Edit the scripts to customize
-3. **Join the community**: Check out discussions and issues
-4. **Contribute**: See [CONTRIBUTING.md](CONTRIBUTING.md)
+1. **Verify Setup**: Run `python verify_trellis_model.py` to ensure everything is working
+2. **Read the full documentation**: [README.md](README.md)
+3. **Learn about configuration**: Edit the scripts to customize
+4. **Join the community**: Check out discussions and issues
+5. **Contribute**: See [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## 🆘 Getting Help
 
 - **Issues**: Create a GitHub issue for bugs
 - **Discussions**: Use GitHub discussions for questions
 - **Documentation**: Check README.md for detailed info
+- **Verification**: Run `python verify_trellis_model.py` to diagnose setup issues
 
 Happy generating! 🎉

@@ -223,6 +223,14 @@ setup_trellis() {
     # Initialize git submodules (for flexicubes)
     log "Initializing TRELLIS git submodules..."
     git submodule update --init --recursive
+    
+    # Verify flexicubes submodule is properly initialized
+    if [ ! -f "trellis/representations/mesh/flexicubes/flexicubes.py" ]; then
+        warning "FlexiCubes submodule not properly initialized. Fixing..."
+        rm -rf trellis/representations/mesh/flexicubes
+        git submodule update --init --recursive trellis/representations/mesh/flexicubes
+    fi
+    
     success "TRELLIS submodules initialized"
     
     success "TRELLIS repository setup complete"
@@ -278,6 +286,19 @@ export PYTHONPATH="$TRELLIS_PATH:\$PYTHONPATH"
 export SPCONV_ALGO="native"
 export ATTN_BACKEND="flash_attn"
 export PYTORCH_CUDA_ALLOC_CONF="expandable_segments:True"
+
+# Verify TRELLIS import works
+python -c "
+import sys
+sys.path.insert(0, '$TRELLIS_PATH')
+try:
+    from trellis.pipelines import TrellisImageTo3DPipeline
+    print('✅ TRELLIS import verified successfully')
+except ImportError as e:
+    print(f'❌ TRELLIS import failed: {e}')
+    print('💡 Run: git submodule update --init --recursive in TRELLIS directory')
+    exit(1)
+"
 
 # Set working directory
 cd "$SCRIPT_PATH"
