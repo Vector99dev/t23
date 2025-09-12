@@ -14,6 +14,8 @@ import time
 import sys
 import os
 
+base_prompt ="cybernetic shotgun, neon lights, mechanical stock"
+
 # Set TRELLIS environment variables
 os.environ['SPCONV_ALGO'] = 'native'
 os.environ['ATTN_BACKEND'] = 'flash_attn'
@@ -313,7 +315,7 @@ else:
 # ----------------------------
 # 4️⃣ Prompt & generation parameters
 # ----------------------------
-prompt = "flamethrower with orange flames and black nozzle" +"." + " It is isolated object, black background, like a 3D asset preview, fully visible from end to end, no cropping, isometric, full front view, entire figure and whole object in frame." + "3D game ready style."
+prompt = base_prompt + "." + "full object clearly visible, well-lit, sharp focus, high detail textures, plain or neutral background, consistent lighting, multiple angles possible, realistic shadows, no occlusion, minimal clutter, photorealistic style."
 height, width = 512, 512
 num_steps = 25
 

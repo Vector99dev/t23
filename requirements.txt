@@ -1,47 +1,64 @@
 # Core ML libraries
+torch>=2.8.0
+torchvision>=0.23.0
+torchaudio>=2.8.0
 diffusers==0.35.1
 transformers==4.56.1
 accelerate==1.10.1
 safetensors==0.6.2
 huggingface-hub==0.34.4
 
-# Image processing
-rembg==2.0.67
-opencv-python==4.11.0.86
-pillow==11.0.0
-scikit-image==0.25.2
-imageio==2.37.0
+# CLIP and vision models
+open-clip-torch==3.1.0
+clip-by-openai
 
-# ONNX Runtime
+# Image processing
+pillow>=10.4.0
+opencv-python>=4.11.0.86
+scikit-image>=0.25.2
+imageio>=2.37.0
+
+# Background removal
+rembg==2.0.67
 onnxruntime-gpu==1.22.0
 
 # Memory optimization
 flash-attn==2.8.3
 spconv-cu121==2.3.8
+xformers>=0.0.26
 
 # 3D processing libraries
-trimesh==4.8.1
-open3d==0.19.0
-pyvista==0.46.3
-vtk==9.5.1
+trimesh>=4.8.1
+open3d>=0.19.0
+pyvista>=0.46.3
+vtk>=9.5.1
 
-# Build tools
-ninja==1.13.0
-easydict==1.13
-pybind11==3.0.1
+# TRELLIS dependencies
+kaolin
+ninja>=1.13.0
+easydict>=1.13
+pybind11>=3.0.1
 
 # Mesh processing
-xatlas==0.0.11
-pymeshfix==0.17.1
-igraph==0.11.9
-networkx==3.4.2
+xatlas>=0.0.11
+pymeshfix>=0.17.1
+igraph>=0.11.9
+networkx>=3.4.2
 
 # Math and utilities
-scipy==1.15.3
-numpy==2.2.6
-scikit-learn==1.7.1
+scipy>=1.15.3
+numpy>=2.2.6
+scikit-learn>=1.7.1
 
 # Additional utilities
-tqdm==4.67.1
-matplotlib==3.10.6
-pandas==2.3.2
+tqdm>=4.67.1
+matplotlib>=3.10.6
+pandas>=2.3.2
+
+# Logging and debugging
+loguru>=0.7.0
+
+# Optional: Development tools
+# jupyter>=1.0.0
+# ipywidgets>=8.0.0
+# tensorboard>=2.15.0

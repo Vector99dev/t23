@@ -1,6 +1,6 @@
 #!/bin/bash
-# Comprehensive setup script for FLUX + BiRefNet + TRELLIS pipeline
-# This script handles everything from scratch with error handling and validation
+# Enhanced setup script for FLUX + TRELLIS 3D Generation Pipeline
+# Supports both enhanced CLIP-guided and simple pipelines
 
 set -e  # Exit on any error
 
@@ -9,9 +9,10 @@ RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
+PURPLE='\033[0;35m'
 NC='\033[0m' # No Color
 
-# Logging function
+# Logging functions
 log() {
     echo -e "${BLUE}[$(date +'%Y-%m-%d %H:%M:%S')]${NC} $1"
 }
@@ -29,17 +30,76 @@ error() {
     exit 1
 }
 
+info() {
+    echo -e "${PURPLE}ℹ️  $1${NC}"
+}
+
 # Check if running as root
 if [[ $EUID -eq 0 ]]; then
     warning "Running as root. This is recommended for system-wide installations."
 fi
 
-# Check CUDA availability
+# Configuration
+ENV_NAME="enhanced_flux_trellis"
+PYTHON_VERSION="3.10"
+CUDA_VERSION=""
+TRELLIS_PATH=""
+SCRIPT_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(dirname "$SCRIPT_PATH")"
+
+# Parse command line arguments
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        --env-name)
+            ENV_NAME="$2"
+            shift 2
+            ;;
+        --cuda-version)
+            CUDA_VERSION="$2"
+            shift 2
+            ;;
+        --trellis-path)
+            TRELLIS_PATH="$2"
+            shift 2
+            ;;
+        --help|-h)
+            echo "Enhanced FLUX + TRELLIS Setup Script"
+            echo ""
+            echo "Usage: $0 [OPTIONS]"
+            echo ""
+            echo "Options:"
+            echo "  --env-name NAME        Conda environment name (default: enhanced_flux_trellis)"
+            echo "  --cuda-version VERSION CUDA version (auto-detect if not specified)"
+            echo "  --trellis-path PATH    Path to TRELLIS repository (default: ../TRELLIS)"
+            echo "  --help, -h             Show this help message"
+            echo ""
+            echo "Examples:"
+            echo "  $0                                    # Default setup"
+            echo "  $0 --env-name myenv                   # Custom environment name"
+            echo "  $0 --cuda-version 12.1               # Specify CUDA version"
+            echo "  $0 --trellis-path /path/to/TRELLIS   # Custom TRELLIS path"
+            exit 0
+            ;;
+        *)
+            error "Unknown option: $1"
+            ;;
+    esac
+done
+
+# Set default TRELLIS path if not specified
+if [ -z "$TRELLIS_PATH" ]; then
+    TRELLIS_PATH="$PROJECT_ROOT/TRELLIS"
+fi
+
+# Check CUDA availability and detect version
 check_cuda() {
     log "Checking CUDA availability..."
     if command -v nvidia-smi &> /dev/null; then
         nvidia-smi
-        success "CUDA is available"
+        if [ -z "$CUDA_VERSION" ]; then
+            CUDA_VERSION=$(nvidia-smi | grep "CUDA Version" | awk '{print $9}' | cut -d. -f1,2)
+        fi
+        success "CUDA detected: Version $CUDA_VERSION"
     else
         error "CUDA not found. Please install NVIDIA drivers and CUDA toolkit first."
     fi
@@ -57,20 +117,20 @@ check_conda() {
 
 # Create conda environment
 create_conda_env() {
-    log "Creating conda environment 'flux_trellis'..."
+    log "Creating conda environment '$ENV_NAME'..."
     
     # Check if environment already exists
-    if conda env list | grep -q "flux_trellis"; then
-        warning "Environment 'flux_trellis' already exists. Removing it..."
-        conda env remove -n flux_trellis -y
+    if conda env list | grep -q "$ENV_NAME"; then
+        warning "Environment '$ENV_NAME' already exists. Removing it..."
+        conda env remove -n "$ENV_NAME" -y
     fi
     
-    conda create -n flux_trellis python=3.10 -y
+    conda create -n "$ENV_NAME" python="$PYTHON_VERSION" -y
     success "Conda environment created"
     
     # Activate environment
-    source $(conda info --base)/etc/profile.d/conda.sh
-    conda activate flux_trellis
+    source "$(conda info --base)/etc/profile.d/conda.sh"
+    conda activate "$ENV_NAME"
     success "Environment activated"
 }
 
@@ -78,18 +138,16 @@ create_conda_env() {
 install_pytorch() {
     log "Installing PyTorch with CUDA support..."
     
-    # Get CUDA version
-    CUDA_VERSION=$(nvidia-smi | grep "CUDA Version" | awk '{print $9}' | cut -d. -f1,2)
-    log "Detected CUDA version: $CUDA_VERSION"
-    
     # Install PyTorch based on CUDA version
     if [[ "$CUDA_VERSION" == "12.1" ]]; then
-        pip install torch==2.5.1 torchvision==0.20.1+cu121 torchaudio==2.5.1+cu121 --index-url https://download.pytorch.org/whl/cu121
+        pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121
     elif [[ "$CUDA_VERSION" == "12.0" ]]; then
-        pip install torch==2.5.1 torchvision==0.20.1+cu120 torchaudio==2.5.1+cu120 --index-url https://download.pytorch.org/whl/cu120
+        pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu120
+    elif [[ "$CUDA_VERSION" == "11.8" ]]; then
+        pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
     else
-        warning "CUDA version $CUDA_VERSION not explicitly supported. Installing CUDA 12.1 version..."
-        pip install torch==2.5.1 torchvision==0.20.1+cu121 torchaudio==2.5.1+cu121 --index-url https://download.pytorch.org/whl/cu121
+        warning "CUDA version $CUDA_VERSION detected. Installing CUDA 12.1 version..."
+        pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121
     fi
     
     # Verify PyTorch installation
@@ -97,76 +155,75 @@ install_pytorch() {
     success "PyTorch installed successfully"
 }
 
-# Install core dependencies
-install_core_deps() {
-    log "Installing core dependencies..."
+# Install requirements from file
+install_requirements() {
+    log "Installing requirements from requirements.txt..."
     
-    # Core ML libraries
-    pip install diffusers==0.35.1 transformers==4.56.1 accelerate==1.10.1
-    pip install safetensors==0.6.2 huggingface-hub==0.34.4
-    
-    # Image processing
-    pip install rembg==2.0.67 opencv-python==4.11.0.86 pillow==11.0.0
-    pip install scikit-image==0.25.2 imageio==2.37.0
-    
-    # ONNX Runtime
-    pip install onnxruntime-gpu==1.22.0
-    
-    # Memory optimization
-    pip install flash-attn==2.8.3
-    pip install spconv-cu121==2.3.8
-    
-    success "Core dependencies installed"
-}
-
-# Install TRELLIS dependencies
-install_trellis_deps() {
-    log "Installing TRELLIS-specific dependencies..."
-    
-    # Kaolin (NVIDIA's 3D library)
-    pip install kaolin -f https://nvidia-kaolin.s3.us-east-2.amazonaws.com/torch-2.5.1_cu121.html
-    
-    # 3D processing libraries
-    pip install trimesh==4.8.1 open3d==0.19.0
-    pip install pyvista==0.46.3 vtk==9.5.1
-    
-    # Build tools
-    pip install ninja==1.13.0 easydict==1.13
-    pip install pybind11==3.0.1
-    
-    # Mesh processing
-    pip install xatlas==0.0.11 pymeshfix==0.17.1
-    pip install igraph==0.11.9 networkx==3.4.2
-    
-    # Math and utilities
-    pip install scipy==1.15.3 numpy==2.2.6
-    pip install scikit-learn==1.7.1
-    
-    success "TRELLIS dependencies installed"
+    if [ -f "$SCRIPT_PATH/requirements.txt" ]; then
+        pip install -r "$SCRIPT_PATH/requirements.txt"
+        success "Requirements installed"
+    else
+        warning "requirements.txt not found. Installing core packages manually..."
+        
+        # Core ML libraries
+        pip install diffusers==0.35.1 transformers==4.56.1 accelerate==1.10.1
+        pip install safetensors==0.6.2 huggingface-hub==0.34.4
+        
+        # CLIP models
+        pip install open-clip-torch==3.1.0
+        
+        # Image processing
+        pip install pillow opencv-python scikit-image imageio
+        
+        # Background removal
+        pip install rembg==2.0.67 onnxruntime-gpu==1.22.0
+        
+        # Memory optimization
+        pip install flash-attn==2.8.3 spconv-cu121==2.3.8
+        
+        # 3D processing
+        pip install trimesh open3d pyvista vtk
+        
+        # Utilities
+        pip install tqdm matplotlib pandas scipy numpy scikit-learn
+        
+        success "Core packages installed"
+    fi
 }
 
 # Setup TRELLIS repository
 setup_trellis() {
     log "Setting up TRELLIS repository..."
     
-    cd /mnt/vdb/t23
-    
-    # Remove existing TRELLIS if it exists
-    if [ -d "TRELLIS" ]; then
-        warning "TRELLIS directory already exists. Removing it..."
-        rm -rf TRELLIS
+    # Check if TRELLIS path exists
+    if [ ! -d "$TRELLIS_PATH" ]; then
+        warning "TRELLIS directory not found at $TRELLIS_PATH"
+        info "Cloning TRELLIS repository..."
+        
+        cd "$PROJECT_ROOT"
+        git clone https://github.com/microsoft/TRELLIS.git
+        cd TRELLIS
+    else
+        cd "$TRELLIS_PATH"
     fi
     
-    # Clone TRELLIS repository
-    git clone https://github.com/microsoft/TRELLIS.git
-    cd TRELLIS
-    
     # Make setup script executable
-    chmod +x setup.sh
+    if [ -f "setup.sh" ]; then
+        chmod +x setup.sh
+        
+        # Run TRELLIS setup with demo dependencies
+        log "Running TRELLIS setup script..."
+        ./setup.sh --demo
+        success "TRELLIS demo dependencies installed"
+    else
+        warning "TRELLIS setup.sh not found. Installing dependencies manually..."
+        pip install kaolin ninja easydict pybind11
+    fi
     
-    # Run TRELLIS setup
-    log "Running TRELLIS setup script..."
-    ./setup.sh
+    # Initialize git submodules (for flexicubes)
+    log "Initializing TRELLIS git submodules..."
+    git submodule update --init --recursive
+    success "TRELLIS submodules initialized"
     
     success "TRELLIS repository setup complete"
 }
@@ -175,10 +232,16 @@ setup_trellis() {
 download_trellis_model() {
     log "Downloading TRELLIS-image-large model..."
     
-    cd /mnt/vdb/t23/scripts
+    cd "$SCRIPT_PATH"
     
     # Create model directory
     mkdir -p trellis_model
+    
+    # Check if model already exists
+    if [ -f "trellis_model/pipeline.json" ]; then
+        info "TRELLIS model already exists. Skipping download."
+        return
+    fi
     
     # Download model using huggingface-cli
     if command -v huggingface-cli &> /dev/null; then
@@ -197,35 +260,44 @@ download_trellis_model() {
     fi
 }
 
-# Set environment variables
+# Set environment variables and create activation script
 setup_environment() {
     log "Setting up environment variables..."
     
     # Create environment setup script
-    cat > /mnt/vdb/t23/scripts/activate_env.sh << 'EOF'
+    cat > "$SCRIPT_PATH/activate_env.sh" << EOF
 #!/bin/bash
-# Environment activation script for FLUX + BiRefNet + TRELLIS pipeline
+# Environment activation script for Enhanced FLUX + TRELLIS pipeline
 
 # Activate conda environment
 source $(conda info --base)/etc/profile.d/conda.sh
-conda activate flux_trellis
+conda activate $ENV_NAME
 
 # Set TRELLIS environment variables
-export PYTHONPATH="/mnt/vdb/t23/TRELLIS:$PYTHONPATH"
+export PYTHONPATH="$TRELLIS_PATH:\$PYTHONPATH"
 export SPCONV_ALGO="native"
 export ATTN_BACKEND="flash_attn"
 export PYTORCH_CUDA_ALLOC_CONF="expandable_segments:True"
 
-echo "✅ Environment activated successfully!"
-echo "🚀 Ready to run: python flux_bi.py"
+# Set working directory
+cd "$SCRIPT_PATH"
+
+echo "✅ Enhanced FLUX + TRELLIS environment activated successfully!"
+echo "🚀 Available scripts:"
+echo "   • python flux_clip_guided.py    # Enhanced CLIP-guided pipeline (recommended)"
+echo "   • python flux_trellis_simple.py # Simple pipeline"
+echo "   • python flux_bi.py             # BiRefNet pipeline"
+echo "   • python validate_ply_simple.py # PLY validation utility"
+echo ""
+echo "📖 See README.md for detailed usage instructions"
 EOF
 
-    chmod +x /mnt/vdb/t23/scripts/activate_env.sh
+    chmod +x "$SCRIPT_PATH/activate_env.sh"
     
-    # Add to bashrc
+    # Add alias to bashrc
     echo "" >> ~/.bashrc
-    echo "# FLUX + BiRefNet + TRELLIS Pipeline" >> ~/.bashrc
-    echo "alias activate_flux='source /mnt/vdb/t23/scripts/activate_env.sh'" >> ~/.bashrc
+    echo "# Enhanced FLUX + TRELLIS Pipeline" >> ~/.bashrc
+    echo "alias activate_flux='source $SCRIPT_PATH/activate_env.sh'" >> ~/.bashrc
     
     success "Environment variables configured"
 }
@@ -234,14 +306,13 @@ EOF
 test_installation() {
     log "Testing installation..."
     
-    cd /mnt/vdb/t23/scripts
+    cd "$SCRIPT_PATH"
     
     # Test Python imports
     python -c "
 import torch
 import diffusers
-import rembg
-import onnxruntime as ort
+import open_clip
 import trimesh
 import open3d as o3d
 
@@ -257,11 +328,19 @@ else:
 # Test TRELLIS
 try:
     import sys
-    sys.path.append('/mnt/vdb/t23/TRELLIS')
+    sys.path.append('$TRELLIS_PATH')
     from trellis.pipelines import TrellisImageTo3DPipeline
     print('✅ TRELLIS pipeline imported successfully')
 except Exception as e:
     print(f'❌ TRELLIS import failed: {e}')
+
+# Test CLIP models
+try:
+    import open_clip
+    model, preprocess = open_clip.create_model_and_transforms('convnext_large_d', pretrained='laion2b_s26b_b102k_augreg')
+    print('✅ Enhanced CLIP model available')
+except Exception as e:
+    print(f'❌ Enhanced CLIP model failed: {e}')
 "
     
     success "Installation test completed"
@@ -271,46 +350,66 @@ except Exception as e:
 create_instructions() {
     log "Creating usage instructions..."
     
-    cat > /mnt/vdb/t23/scripts/README_SETUP.md << 'EOF'
-# FLUX + BiRefNet + TRELLIS Pipeline Setup
+    cat > "$SCRIPT_PATH/QUICK_START.md" << EOF
+# Enhanced FLUX + TRELLIS Quick Start
 
-## Quick Start
-```bash
+## 🚀 Quick Start
+\`\`\`bash
 # Activate environment
 source activate_env.sh
 
-# Run the pipeline
+# Run enhanced pipeline (recommended)
+python flux_clip_guided.py
+\`\`\`
+
+## 📋 Available Scripts
+
+### 1. Enhanced CLIP-Guided Pipeline (Recommended)
+\`\`\`bash
+python flux_clip_guided.py
+\`\`\`
+- High-quality generation (1024x1024, 50 steps)
+- Enhanced CLIP model (ConvNeXt Large D + LAION-2B)
+- Comprehensive logging and error handling
+- Configurable quality modes
+
+### 2. Simple Pipeline
+\`\`\`bash
+python flux_trellis_simple.py
+\`\`\`
+- Lightweight version for testing
+- Standard resolution (512x512)
+- Minimal dependencies
+
+### 3. BiRefNet Pipeline
+\`\`\`bash
 python flux_bi.py
-```
+\`\`\`
+- Alternative with BiRefNet background removal
+- Standard TRELLIS integration
 
-## Manual Activation
-```bash
-# Activate conda environment
-conda activate flux_trellis
+## 🎯 Configuration
 
-# Set environment variables
-export PYTHONPATH="/mnt/vdb/t23/TRELLIS:$PYTHONPATH"
-export SPCONV_ALGO="native"
-export ATTN_BACKEND="flash_attn"
+Edit \`flux_clip_guided.py\` to customize:
+- **Prompt**: Change the text prompt
+- **Quality**: Adjust resolution and steps
+- **CLIP Guidance**: Enable/disable CLIP guidance
+- **TRELLIS Parameters**: Modify 3D generation settings
 
-# Run pipeline
-python flux_bi.py
-```
+## 📁 Output Files
+- \`flux_clip_guided_image.png\` - High-quality 2D image
+- \`flux_clip_guided_3d.ply\` - 3D Gaussian splatting file
+- \`flux_clip_guided_*.log\` - Detailed execution logs
 
-## Files Generated
-- `flux_final_rgba.png` - Background-removed 2D image
-- `flux_trellis_3d.ply` - 3D Gaussian splatting file
+## ⚡ Performance
+- **Enhanced Pipeline**: ~100-110 seconds total
+- **Simple Pipeline**: ~60-80 seconds total
+- **Memory Usage**: 40GB+ VRAM recommended
 
-## Performance
-- Total pipeline time: ~11-15 seconds
-- FLUX generation: ~6-7 seconds
-- Background removal: ~0.2-0.5 seconds
-- 3D generation: ~4-7 seconds
-
-## Troubleshooting
-- If CUDA OOM errors occur, reduce image resolution in the script
-- If TRELLIS fails to load, check that the model files are in `trellis_model/`
-- For memory issues, try reducing sampling steps in the script
+## 🐛 Troubleshooting
+- **CUDA OOM**: Reduce resolution or steps in script
+- **TRELLIS Errors**: Check model files in \`trellis_model/\`
+- **Import Errors**: Ensure environment is activated
 EOF
 
     success "Usage instructions created"
@@ -318,7 +417,13 @@ EOF
 
 # Main execution
 main() {
-    echo "🚀 Starting comprehensive setup for FLUX + BiRefNet + TRELLIS pipeline..."
+    echo "🚀 Enhanced FLUX + TRELLIS 3D Generation Pipeline Setup"
+    echo "=================================================================="
+    echo "Environment: $ENV_NAME"
+    echo "Python: $PYTHON_VERSION"
+    echo "CUDA: $CUDA_VERSION (auto-detected)"
+    echo "TRELLIS Path: $TRELLIS_PATH"
+    echo "Script Path: $SCRIPT_PATH"
     echo "=================================================================="
     
     # Pre-flight checks
@@ -328,8 +433,7 @@ main() {
     # Installation steps
     create_conda_env
     install_pytorch
-    install_core_deps
-    install_trellis_deps
+    install_requirements
     setup_trellis
     download_trellis_model
     setup_environment
@@ -337,13 +441,22 @@ main() {
     create_instructions
     
     echo "=================================================================="
-    success "🎉 Setup completed successfully!"
+    success "🎉 Enhanced setup completed successfully!"
     echo ""
     echo "📋 Next steps:"
     echo "1. Run: source activate_env.sh"
-    echo "2. Run: python flux_bi.py"
+    echo "2. Run: python flux_clip_guided.py"
     echo ""
-    echo "📖 For detailed instructions, see: README_SETUP.md"
+    echo "📖 Documentation:"
+    echo "   • README.md - Complete documentation"
+    echo "   • QUICK_START.md - Quick start guide"
+    echo "   • activate_env.sh - Environment activation"
+    echo ""
+    echo "🎯 Available scripts:"
+    echo "   • flux_clip_guided.py - Enhanced pipeline (recommended)"
+    echo "   • flux_trellis_simple.py - Simple pipeline"
+    echo "   • flux_bi.py - BiRefNet pipeline"
+    echo "   • validate_ply_simple.py - PLY validation"
     echo "=================================================================="
 }
 
