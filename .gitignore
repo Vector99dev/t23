@@ -95,21 +95,27 @@ dmypy.json
 # Pyre type checker
 .pyre/
 
-# Generated files
-*.png
-*.jpg
-*.jpeg
-*.gif
-*.bmp
-*.tiff
-*.webp
-*.ply
-*.obj
-*.stl
-*.glb
-*.gltf
-*.fbx
-*.dae
+# Generated files (uncomment to ignore all generated images/3D files)
+# *.png
+# *.jpg
+# *.jpeg
+# *.gif
+# *.bmp
+# *.tiff
+# *.webp
+# *.ply
+# *.obj
+# *.stl
+# *.glb
+# *.gltf
+# *.fbx
+# *.dae
+
+# Pipeline output directories
+flux_mv_trellis_output/
+two_mv_trellis_output/
+test_output/
+*_output/
 
 # Model files (too large for git)
 *.safetensors
@@ -166,6 +172,10 @@ weights/
 # TRELLIS model directory (downloaded separately)
 trellis_model/
 
+# MV-Adapter model weights (too large for git)
+MV-Adapter/checkpoints/
+mv_adapter_weights/
+
 # Large data files
 *.zip
 *.tar.gz
@@ -186,3 +196,16 @@ secrets.json
 *.bak
 *.backup
 *~
+
+# MV-Adapter specific
+*.safetensors
+mvadapter_*.safetensors
+
+# Environment activation scripts
+activate_env.sh
+
+# Cache directories
+.cache/
+__pycache__/
+.pytest_cache/
+.mypy_cache/

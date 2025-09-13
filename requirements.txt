@@ -2,15 +2,19 @@
 torch>=2.8.0
 torchvision>=0.23.0
 torchaudio>=2.8.0
-diffusers==0.35.1
-transformers==4.56.1
-accelerate==1.10.1
-safetensors==0.6.2
-huggingface-hub==0.34.4
+diffusers>=0.35.1
+transformers>=4.56.1
+accelerate>=1.10.1
+safetensors>=0.6.2
+huggingface-hub>=0.34.4
 
 # CLIP and vision models
-open-clip-torch==3.1.0
+open-clip-torch>=3.1.0
 clip-by-openai
+
+# MV-Adapter dependencies
+einops>=0.8.0
+xformers>=0.0.26
 
 # Image processing
 pillow>=10.4.0
@@ -19,13 +23,12 @@ scikit-image>=0.25.2
 imageio>=2.37.0
 
 # Background removal
-rembg==2.0.67
-onnxruntime-gpu==1.22.0
+rembg>=2.0.67
+onnxruntime-gpu>=1.22.0
 
 # Memory optimization
-flash-attn==2.8.3
-spconv-cu121==2.3.8
-xformers>=0.0.26
+flash-attn>=2.8.3
+spconv-cu121>=2.3.8
 
 # 3D processing libraries
 trimesh>=4.8.1

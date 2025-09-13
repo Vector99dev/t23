@@ -11,8 +11,10 @@ import os
 # =============================================================================
 # EDIT THESE VARIABLES TO VALIDATE YOUR PLY FILE
 # =============================================================================
-PLY_FILE = "/mnt/vdb/t23/scripts/flux_clip_guided_3d.ply"  # Your PLY file name
-PROMPT = "metallic suitcase with blue wheels."  # Your prompt here
+#PLY_FILE = "/mnt/vdb/t23/scripts/flux_clip_guided_3d.ply"
+#PLY_FILE = "/mnt/vdb/t23/scripts/two_mv_trellis_output/two_view_3d_gaussian.ply"
+PLY_FILE = "/mnt/vdb/t23/scripts/test_output/multiview_3d_gaussian.ply"  # Your PLY file name
+PROMPT = "rocky arch over canyon."  # Your prompt here
 
 def validate_ply():
     """Validate PLY file with the configured prompt"""
@@ -68,11 +70,11 @@ def validate_ply():
             
             # Interpretation
             overall = result.get('score', 0)
-            if overall > 0.7:
+            if overall > 0.75:
                 print("🌟 Excellent match!")
-            elif overall > 0.5:
+            elif overall > 0.65:
                 print("👍 Good match")
-            elif overall > 0.3:
+            elif overall > 0.6:
                 print("⚠️  Partial match")
             else:
                 print("❌ Poor match")

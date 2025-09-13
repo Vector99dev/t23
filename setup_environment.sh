@@ -1,6 +1,6 @@
 #!/bin/bash
-# Enhanced setup script for FLUX + TRELLIS 3D Generation Pipeline
-# Supports both enhanced CLIP-guided and simple pipelines
+# Enhanced setup script for FLUX + MV-Adapter + TRELLIS 3D Generation Pipeline
+# Supports multiple pipelines: FLUX, MV-Adapter, and TRELLIS integration
 
 set -e  # Exit on any error
 
@@ -40,10 +40,11 @@ if [[ $EUID -eq 0 ]]; then
 fi
 
 # Configuration
-ENV_NAME="enhanced_flux_trellis"
+ENV_NAME="flux_mv_trellis"
 PYTHON_VERSION="3.10"
 CUDA_VERSION=""
 TRELLIS_PATH=""
+MV_ADAPTER_PATH=""
 SCRIPT_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_PATH")"
 
@@ -62,22 +63,28 @@ while [[ $# -gt 0 ]]; do
             TRELLIS_PATH="$2"
             shift 2
             ;;
+        --mv-adapter-path)
+            MV_ADAPTER_PATH="$2"
+            shift 2
+            ;;
         --help|-h)
-            echo "Enhanced FLUX + TRELLIS Setup Script"
+            echo "Enhanced FLUX + MV-Adapter + TRELLIS Setup Script"
             echo ""
             echo "Usage: $0 [OPTIONS]"
             echo ""
             echo "Options:"
-            echo "  --env-name NAME        Conda environment name (default: enhanced_flux_trellis)"
+            echo "  --env-name NAME        Conda environment name (default: flux_mv_trellis)"
             echo "  --cuda-version VERSION CUDA version (auto-detect if not specified)"
             echo "  --trellis-path PATH    Path to TRELLIS repository (default: ../TRELLIS)"
+            echo "  --mv-adapter-path PATH Path to MV-Adapter repository (default: ../MV-Adapter)"
             echo "  --help, -h             Show this help message"
             echo ""
             echo "Examples:"
-            echo "  $0                                    # Default setup"
-            echo "  $0 --env-name myenv                   # Custom environment name"
-            echo "  $0 --cuda-version 12.1               # Specify CUDA version"
-            echo "  $0 --trellis-path /path/to/TRELLIS   # Custom TRELLIS path"
+            echo "  $0                                          # Default setup"
+            echo "  $0 --env-name myenv                         # Custom environment name"
+            echo "  $0 --cuda-version 12.1                     # Specify CUDA version"
+            echo "  $0 --trellis-path /path/to/TRELLIS         # Custom TRELLIS path"
+            echo "  $0 --mv-adapter-path /path/to/MV-Adapter   # Custom MV-Adapter path"
             exit 0
             ;;
         *)
@@ -86,9 +93,13 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-# Set default TRELLIS path if not specified
+# Set default paths if not specified
 if [ -z "$TRELLIS_PATH" ]; then
     TRELLIS_PATH="$PROJECT_ROOT/TRELLIS"
+fi
+
+if [ -z "$MV_ADAPTER_PATH" ]; then
+    MV_ADAPTER_PATH="$PROJECT_ROOT/MV-Adapter"
 fi
 
 # Check CUDA availability and detect version
@@ -172,6 +183,10 @@ install_requirements() {
         # CLIP models
         pip install open-clip-torch==3.1.0
         
+        # MV-Adapter dependencies
+        pip install einops==0.8.0
+        pip install xformers>=0.0.26
+        
         # Image processing
         pip install pillow opencv-python scikit-image imageio
         
@@ -236,6 +251,49 @@ setup_trellis() {
     success "TRELLIS repository setup complete"
 }
 
+# Setup MV-Adapter repository
+setup_mv_adapter() {
+    log "Setting up MV-Adapter repository..."
+    
+    # Check if MV-Adapter path exists
+    if [ ! -d "$MV_ADAPTER_PATH" ]; then
+        warning "MV-Adapter directory not found at $MV_ADAPTER_PATH"
+        info "Cloning MV-Adapter repository..."
+        
+        cd "$PROJECT_ROOT"
+        git clone https://github.com/huanngzh/MV-Adapter.git
+        cd MV-Adapter
+    else
+        cd "$MV_ADAPTER_PATH"
+    fi
+    
+    # Install MV-Adapter in development mode
+    if [ -f "setup.py" ]; then
+        log "Installing MV-Adapter in development mode..."
+        pip install -e .
+        success "MV-Adapter installed successfully"
+    else
+        warning "MV-Adapter setup.py not found. Installing dependencies manually..."
+        pip install einops xformers
+    fi
+    
+    # Check if checkpoints directory exists and has required files
+    if [ ! -d "checkpoints" ]; then
+        warning "MV-Adapter checkpoints directory not found"
+        info "You may need to download model weights manually"
+    else
+        info "MV-Adapter checkpoints directory found"
+        if [ -f "checkpoints/mvadapter_t2mv_sdxl.safetensors" ]; then
+            success "MV-Adapter text-to-multi-view weights found"
+        fi
+        if [ -f "checkpoints/mvadapter_i2mv_sdxl.safetensors" ]; then
+            success "MV-Adapter image-to-multi-view weights found"
+        fi
+    fi
+    
+    success "MV-Adapter repository setup complete"
+}
+
 # Download TRELLIS model
 download_trellis_model() {
     log "Downloading TRELLIS-image-large model..."
@@ -281,33 +339,45 @@ setup_environment() {
 source $(conda info --base)/etc/profile.d/conda.sh
 conda activate $ENV_NAME
 
-# Set TRELLIS environment variables
-export PYTHONPATH="$TRELLIS_PATH:\$PYTHONPATH"
+# Set environment variables
+export PYTHONPATH="$TRELLIS_PATH:$MV_ADAPTER_PATH:\$PYTHONPATH"
 export SPCONV_ALGO="native"
 export ATTN_BACKEND="flash_attn"
 export PYTORCH_CUDA_ALLOC_CONF="expandable_segments:True"
 
-# Verify TRELLIS import works
+# Verify imports work
 python -c "
 import sys
 sys.path.insert(0, '$TRELLIS_PATH')
+sys.path.insert(0, '$MV_ADAPTER_PATH')
+
+# Test TRELLIS
 try:
     from trellis.pipelines import TrellisImageTo3DPipeline
     print('✅ TRELLIS import verified successfully')
 except ImportError as e:
     print(f'❌ TRELLIS import failed: {e}')
     print('💡 Run: git submodule update --init --recursive in TRELLIS directory')
-    exit(1)
+
+# Test MV-Adapter
+try:
+    from mvadapter.pipelines.pipeline_mvadapter_t2mv_sdxl import MVAdapterT2MVSDXLPipeline
+    from mvadapter.pipelines.pipeline_mvadapter_i2mv_sdxl import MVAdapterI2MVSDXLPipeline
+    print('✅ MV-Adapter import verified successfully')
+except ImportError as e:
+    print(f'❌ MV-Adapter import failed: {e}')
+    print('💡 Ensure MV-Adapter is properly installed')
 "
 
 # Set working directory
 cd "$SCRIPT_PATH"
 
-echo "✅ Enhanced FLUX + TRELLIS environment activated successfully!"
+echo "✅ Enhanced FLUX + MV-Adapter + TRELLIS environment activated successfully!"
 echo "🚀 Available scripts:"
-echo "   • python flux_clip_guided.py    # Enhanced CLIP-guided pipeline (recommended)"
-echo "   • python flux_trellis_simple.py # Simple pipeline"
-echo "   • python flux_bi.py             # BiRefNet pipeline"
+echo "   • python flux_mv_trellis.py     # Complete FLUX → MV-Adapter → TRELLIS pipeline"
+echo "   • python two_mv_trellis.py      # Two-view MV-Adapter → TRELLIS pipeline"
+echo "   • python multi_trellis.py       # Multi-view MV-Adapter → TRELLIS pipeline"
+echo "   • python flux_clip_guided.py    # Enhanced CLIP-guided pipeline"
 echo "   • python validate_ply_simple.py # PLY validation utility"
 echo ""
 echo "📖 See README.md for detailed usage instructions"
@@ -438,12 +508,13 @@ EOF
 
 # Main execution
 main() {
-    echo "🚀 Enhanced FLUX + TRELLIS 3D Generation Pipeline Setup"
+    echo "🚀 Enhanced FLUX + MV-Adapter + TRELLIS 3D Generation Pipeline Setup"
     echo "=================================================================="
     echo "Environment: $ENV_NAME"
     echo "Python: $PYTHON_VERSION"
     echo "CUDA: $CUDA_VERSION (auto-detected)"
     echo "TRELLIS Path: $TRELLIS_PATH"
+    echo "MV-Adapter Path: $MV_ADAPTER_PATH"
     echo "Script Path: $SCRIPT_PATH"
     echo "=================================================================="
     
@@ -456,6 +527,7 @@ main() {
     install_pytorch
     install_requirements
     setup_trellis
+    setup_mv_adapter
     download_trellis_model
     setup_environment
     test_installation
@@ -466,7 +538,8 @@ main() {
     echo ""
     echo "📋 Next steps:"
     echo "1. Run: source activate_env.sh"
-    echo "2. Run: python flux_clip_guided.py"
+    echo "2. Run: python flux_mv_trellis.py (complete pipeline)"
+    echo "   or: python two_mv_trellis.py (two-view pipeline)"
     echo ""
     echo "📖 Documentation:"
     echo "   • README.md - Complete documentation"
@@ -474,9 +547,10 @@ main() {
     echo "   • activate_env.sh - Environment activation"
     echo ""
     echo "🎯 Available scripts:"
-    echo "   • flux_clip_guided.py - Enhanced pipeline (recommended)"
-    echo "   • flux_trellis_simple.py - Simple pipeline"
-    echo "   • flux_bi.py - BiRefNet pipeline"
+    echo "   • flux_mv_trellis.py - Complete FLUX → MV-Adapter → TRELLIS pipeline"
+    echo "   • two_mv_trellis.py - Two-view MV-Adapter → TRELLIS pipeline"
+    echo "   • multi_trellis.py - Multi-view MV-Adapter → TRELLIS pipeline"
+    echo "   • flux_clip_guided.py - Enhanced CLIP-guided pipeline"
     echo "   • validate_ply_simple.py - PLY validation"
     echo "=================================================================="
 }
