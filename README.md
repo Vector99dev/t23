@@ -1,11 +1,19 @@
-# Enhanced FLUX + TRELLIS 3D Generation Pipeline
+# Enhanced FLUX + MV-Adapter + TRELLIS 3D Generation Pipeline
 
-A state-of-the-art pipeline for generating high-quality 3D assets from text prompts using FLUX for image generation and TRELLIS for 3D conversion. Features enhanced CLIP guidance, comprehensive error handling, and quality optimizations.
+A comprehensive pipeline ecosystem for generating high-quality 3D assets from text prompts. Features multiple generation approaches: FLUX for image generation, MV-Adapter for multi-view synthesis, and TRELLIS for 3D conversion. Includes enhanced CLIP guidance, comprehensive error handling, and quality optimizations.
 
 ## 🌟 Key Features
 
+### 🎨 Multiple Generation Pipelines
+- **Complete Pipeline**: FLUX → MV-Adapter → TRELLIS (text → image → multi-view → 3D)
+- **Two-View Pipeline**: MV-Adapter → TRELLIS (text → 2 views → 3D) - faster processing
+- **Multi-View Pipeline**: MV-Adapter → TRELLIS (text → 6 views → 3D) - highest quality
+- **Direct Pipeline**: FLUX → TRELLIS (text → image → 3D) - traditional approach
+
+### 🚀 Advanced Capabilities
 - **High-Quality Generation**: 1024x1024 resolution with 50 inference steps
 - **Enhanced CLIP Guidance**: ConvNeXt Large D + LAION-2B model for better alignment
+- **Multi-View Synthesis**: MV-Adapter for generating consistent multi-view images
 - **Quality-Focused**: Configurable quality modes with optimized parameters
 - **Comprehensive Logging**: Detailed execution logs with timestamps
 - **Error Handling**: Robust error handling with fallback mechanisms
@@ -32,32 +40,47 @@ chmod +x setup_environment.sh
 # Activate environment
 source activate_env.sh
 
-# Run the enhanced pipeline
-python flux_clip_guided.py
+# Run any of the available pipelines
+python flux_mv_trellis.py      # Complete FLUX → MV-Adapter → TRELLIS pipeline
+python two_mv_trellis.py       # Two-view MV-Adapter → TRELLIS pipeline  
+python multi_trellis.py        # Multi-view MV-Adapter → TRELLIS pipeline
+python flux_clip_guided.py     # Direct FLUX → TRELLIS pipeline
 ```
 
 ## 📋 Available Scripts
 
-### 1. Enhanced CLIP-Guided Pipeline (`flux_clip_guided.py`)
-**Main script with all quality enhancements**
-- High-resolution generation (1024x1024)
-- Enhanced CLIP model (ConvNeXt Large D + LAION-2B)
-- Quality-focused approach with configurable parameters
-- Comprehensive logging and error handling
-- **Recommended for production use**
+### 1. Complete Pipeline (`flux_mv_trellis.py`) ⭐ **RECOMMENDED**
+**Full FLUX → MV-Adapter → TRELLIS pipeline**
+- FLUX generates high-quality image from text prompt
+- MV-Adapter converts single image to 6 multi-view images
+- TRELLIS generates 3D asset from multi-view images
+- Memory-optimized with proper model cleanup
+- **Best quality and consistency**
 
-### 2. Simple Pipeline (`flux_trellis_simple.py`)
-**Lightweight version for quick testing**
-- Standard resolution (512x512)
-- Basic TRELLIS integration
-- Minimal dependencies
-- **Good for testing and development**
+### 2. Two-View Pipeline (`two_mv_trellis.py`) ⚡ **FAST**
+**MV-Adapter → TRELLIS with 2 views**
+- MV-Adapter generates 2 views (front + side)
+- TRELLIS generates 3D from 2 views
+- Faster processing than 6-view approach
+- **Good balance of speed and quality**
 
-### 3. BiRefNet Pipeline (`flux_bi.py`)
-**Alternative with BiRefNet background removal**
-- Uses BiRefNet for background removal
-- Standard TRELLIS integration
-- **Alternative approach for comparison**
+### 3. Multi-View Pipeline (`multi_trellis.py`) 🎯 **HIGH QUALITY**
+**MV-Adapter → TRELLIS with 6 views**
+- MV-Adapter generates 6 views (full 360° coverage)
+- TRELLIS generates 3D from 6 views
+- Highest quality multi-view approach
+- **Maximum quality for complex objects**
+
+### 4. Direct Pipeline (`flux_clip_guided.py`) 🔄 **TRADITIONAL**
+**FLUX → TRELLIS direct conversion**
+- FLUX generates high-quality image from text prompt
+- TRELLIS directly converts image to 3D
+- Enhanced CLIP guidance available
+- **Traditional single-image approach**
+
+### 5. Legacy Pipelines
+- `flux_trellis_simple.py` - Simple version for testing
+- `flux_bi.py` - Alternative with BiRefNet background removal
 
 ## 🎯 Quality Configuration
 
@@ -107,16 +130,20 @@ slat_sampler_params={
 
 ## 📊 Performance Benchmarks
 
-### Enhanced Pipeline Performance:
-- **Pipeline Loading**: ~50-55 seconds
-- **Image Generation**: ~40 seconds (1024x1024, 50 steps)
-- **3D Generation**: ~10-15 seconds (50 steps each)
-- **Total Time**: ~100-110 seconds
+### Pipeline Performance Comparison:
+
+| Pipeline | FLUX | MV-Adapter | TRELLIS | Total Time | Quality |
+|----------|------|------------|---------|------------|---------|
+| **Complete** (`flux_mv_trellis.py`) | 40s | 17s | 13s | **~70s** | ⭐⭐⭐⭐⭐ |
+| **Two-View** (`two_mv_trellis.py`) | - | 8s | 13s | **~21s** | ⭐⭐⭐⭐ |
+| **Multi-View** (`multi_trellis.py`) | - | 15s | 13s | **~28s** | ⭐⭐⭐⭐⭐ |
+| **Direct** (`flux_clip_guided.py`) | 40s | - | 13s | **~53s** | ⭐⭐⭐ |
 
 ### Quality Improvements:
 - **Resolution**: 4x increase (512² → 1024²)
 - **Steps**: 2x increase (25 → 50 steps)
 - **CLIP Model**: ConvNeXt Large D (75.9% vs 62.9% ImageNet accuracy)
+- **Multi-View**: Consistent 360° coverage with MV-Adapter
 - **Better Alignment**: Same model as validation system
 
 ## 📁 Model Files and Output
@@ -134,12 +161,33 @@ The pipeline uses the following model files (automatically downloaded by setup s
 - `ss_flow_img_dit_L_16l8_fp16.*`: Sparse structure flow model
 - `ss_dec_conv3d_16l8_fp16.*`: Sparse structure decoder
 
-**Model Download**: The setup script automatically downloads these models (~14GB total).
+**MV-Adapter Model Directory (`MV-Adapter/checkpoints/`)**:
+- `mvadapter_t2mv_sdxl.safetensors`: Text-to-multi-view weights
+- `mvadapter_i2mv_sdxl.safetensors`: Image-to-multi-view weights
+
+**Model Download**: The setup script automatically downloads these models (~14GB TRELLIS + ~5GB MV-Adapter).
 
 ### Output Files
+
+**Complete Pipeline (`flux_mv_trellis.py`)**:
+- `flux_generated_image.png` - FLUX-generated image
+- `multiview_images/` - 6 multi-view images (1_view.png to 6_view.png)
+- `flux_mv_trellis_3d.ply` - Final 3D Gaussian splatting file
+
+**Two-View Pipeline (`two_mv_trellis.py`)**:
+- `two_view_images/` - 2 multi-view images (front_view.png, side_view.png)
+- `two_view_3d_gaussian.ply` - 3D Gaussian splatting file
+
+**Multi-View Pipeline (`multi_trellis.py`)**:
+- `multiview_images/` - 6 multi-view images
+- `multiview_3d_gaussian.ply` - 3D Gaussian splatting file
+
+**Direct Pipeline (`flux_clip_guided.py`)**:
 - `flux_clip_guided_image.png` - High-quality 2D image
 - `flux_clip_guided_3d.ply` - 3D Gaussian splatting file
-- `flux_clip_guided_YYYYMMDD_HHMMSS.log` - Detailed execution log
+
+**All pipelines generate**:
+- `*_YYYYMMDD_HHMMSS.log` - Detailed execution logs
 
 ## 🔧 Customization
 

@@ -1,6 +1,6 @@
 # Quick Start Guide
 
-Get up and running with the Enhanced FLUX + TRELLIS Pipeline in minutes!
+Get up and running with the Enhanced FLUX + MV-Adapter + TRELLIS Pipeline in minutes!
 
 ## 🚀 Installation
 
@@ -32,49 +32,66 @@ python flux_clip_guided.py
 The setup script automatically downloads:
 - **FLUX model**: ~12GB (from Hugging Face)
 - **TRELLIS model**: ~14GB (to `trellis_model/` directory)
+- **MV-Adapter models**: ~5GB (to `MV-Adapter/checkpoints/` directory)
 - **CLIP models**: ~1GB (ConvNeXt Large D + LAION-2B)
 - **Python dependencies**: ~2GB
 
 ## 📋 Available Scripts
 
-### 1. Enhanced CLIP-Guided Pipeline (Recommended)
+### 1. Complete Pipeline ⭐ **RECOMMENDED**
+```bash
+python flux_mv_trellis.py
+```
+**Features:**
+- FLUX → MV-Adapter → TRELLIS (text → image → multi-view → 3D)
+- High-quality generation (1024x1024, 50 steps)
+- 6 multi-view images for consistent 3D reconstruction
+- Memory-optimized with proper model cleanup
+
+**Performance:** ~70 seconds total
+
+### 2. Two-View Pipeline ⚡ **FAST**
+```bash
+python two_mv_trellis.py
+```
+**Features:**
+- MV-Adapter → TRELLIS (text → 2 views → 3D)
+- Generates front + side views only
+- Faster processing than 6-view approach
+- Good balance of speed and quality
+
+**Performance:** ~21 seconds total
+
+### 3. Multi-View Pipeline 🎯 **HIGH QUALITY**
+```bash
+python multi_trellis.py
+```
+**Features:**
+- MV-Adapter → TRELLIS (text → 6 views → 3D)
+- Full 360° coverage with 6 views
+- Highest quality multi-view approach
+- Best for complex objects
+
+**Performance:** ~28 seconds total
+
+### 4. Direct Pipeline 🔄 **TRADITIONAL**
 ```bash
 python flux_clip_guided.py
 ```
 **Features:**
+- FLUX → TRELLIS (text → image → 3D)
+- Enhanced CLIP guidance available
+- Traditional single-image approach
 - High-quality generation (1024x1024, 50 steps)
-- Enhanced CLIP model (ConvNeXt Large D + LAION-2B)
-- Comprehensive logging and error handling
-- Configurable quality modes
 
-**Performance:** ~100-110 seconds total
-
-### 2. Simple Pipeline
-```bash
-python flux_trellis_simple.py
-```
-**Features:**
-- Lightweight version for testing
-- Standard resolution (512x512)
-- Minimal dependencies
-
-**Performance:** ~60-80 seconds total
-
-### 3. BiRefNet Pipeline
-```bash
-python flux_bi.py
-```
-**Features:**
-- Alternative with BiRefNet background removal
-- Standard TRELLIS integration
-
-**Performance:** ~80-100 seconds total
+**Performance:** ~53 seconds total
 
 ## 🎯 Configuration
 
 ### Modify the Prompt
-Edit `flux_clip_guided.py`:
+Edit any pipeline script:
 ```python
+# In flux_mv_trellis.py, two_mv_trellis.py, multi_trellis.py, or flux_clip_guided.py
 base_prompt = "your custom prompt here"
 ```
 
@@ -99,10 +116,27 @@ use_clip_guidance = True   # Better alignment
 
 ## 📁 Output Files
 
-After running the pipeline, you'll find:
+After running any pipeline, you'll find:
+
+**Complete Pipeline (`flux_mv_trellis.py`)**:
+- `flux_generated_image.png` - FLUX-generated image
+- `multiview_images/` - 6 multi-view images
+- `flux_mv_trellis_3d.ply` - Final 3D file
+
+**Two-View Pipeline (`two_mv_trellis.py`)**:
+- `two_view_images/` - 2 multi-view images
+- `two_view_3d_gaussian.ply` - 3D file
+
+**Multi-View Pipeline (`multi_trellis.py`)**:
+- `multiview_images/` - 6 multi-view images
+- `multiview_3d_gaussian.ply` - 3D file
+
+**Direct Pipeline (`flux_clip_guided.py`)**:
 - `flux_clip_guided_image.png` - High-quality 2D image
-- `flux_clip_guided_3d.ply` - 3D Gaussian splatting file
-- `flux_clip_guided_*.log` - Detailed execution logs
+- `flux_clip_guided_3d.ply` - 3D file
+
+**All pipelines generate**:
+- `*_*.log` - Detailed execution logs
 
 ## 🐛 Common Issues
 

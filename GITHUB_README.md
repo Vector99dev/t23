@@ -1,15 +1,18 @@
 # GitHub Repository Files Summary
 
-This document lists all the files prepared for the GitHub repository of the Enhanced FLUX + TRELLIS 3D Generation Pipeline.
+This document lists all the files prepared for the GitHub repository of the Enhanced FLUX + MV-Adapter + TRELLIS 3D Generation Pipeline.
 
 ## 📁 Repository Structure
 
 ```
 enhanced-flux-trellis/
 ├── scripts/                          # Main scripts directory
-│   ├── flux_clip_guided.py          # Enhanced CLIP-guided pipeline (MAIN)
-│   ├── flux_trellis_simple.py       # Simple pipeline
-│   ├── flux_bi.py                   # BiRefNet pipeline
+│   ├── flux_mv_trellis.py           # Complete FLUX → MV-Adapter → TRELLIS pipeline (MAIN)
+│   ├── two_mv_trellis.py            # Two-view MV-Adapter → TRELLIS pipeline
+│   ├── multi_trellis.py             # Multi-view MV-Adapter → TRELLIS pipeline
+│   ├── flux_clip_guided.py          # Direct FLUX → TRELLIS pipeline
+│   ├── flux_trellis_simple.py       # Simple pipeline (legacy)
+│   ├── flux_bi.py                   # BiRefNet pipeline (legacy)
 │   ├── validate_ply_simple.py       # PLY validation utility
 │   ├── requirements.txt             # Python dependencies
 │   ├── setup_environment.sh         # Automated setup script
@@ -18,11 +21,14 @@ enhanced-flux-trellis/
 │   ├── CONTRIBUTING.md              # Contribution guidelines
 │   ├── LICENSE                      # MIT License
 │   ├── .gitignore                   # Git ignore rules
-│   └── trellis_model/               # TRELLIS model files (excluded from git)
-│       ├── pipeline.json
-│       └── *.safetensors files
-└── TRELLIS/                         # TRELLIS repository (separate)
-    └── (TRELLIS source code)
+│   ├── trellis_model/               # TRELLIS model files (excluded from git)
+│   │   ├── pipeline.json
+│   │   └── *.safetensors files
+│   └── *_output/                    # Pipeline output directories (excluded from git)
+├── TRELLIS/                         # TRELLIS repository (separate)
+│   └── (TRELLIS source code)
+└── MV-Adapter/                      # MV-Adapter repository (separate)
+    └── (MV-Adapter source code)
 ```
 
 ## 📋 Files Overview
@@ -30,7 +36,10 @@ enhanced-flux-trellis/
 ### Core Scripts
 | File | Purpose | Status |
 |------|---------|--------|
-| `flux_clip_guided.py` | **Main enhanced pipeline** with CLIP guidance, quality optimizations, and comprehensive logging | ✅ Ready |
+| `flux_mv_trellis.py` | **Complete pipeline** FLUX → MV-Adapter → TRELLIS with memory optimization | ✅ Ready |
+| `two_mv_trellis.py` | **Fast pipeline** MV-Adapter → TRELLIS with 2 views | ✅ Ready |
+| `multi_trellis.py` | **High-quality pipeline** MV-Adapter → TRELLIS with 6 views | ✅ Ready |
+| `flux_clip_guided.py` | **Traditional pipeline** FLUX → TRELLIS with CLIP guidance | ✅ Ready |
 | `flux_trellis_simple.py` | Simple pipeline for quick testing and development | ✅ Ready |
 | `flux_bi.py` | Alternative pipeline using BiRefNet for background removal | ✅ Ready |
 | `validate_ply_simple.py` | Utility for validating and analyzing PLY files | ✅ Ready |
@@ -46,14 +55,16 @@ enhanced-flux-trellis/
 ### Configuration
 | File | Purpose | Status |
 |------|---------|--------|
-| `requirements.txt` | **Updated dependencies** including all necessary packages with versions | ✅ Ready |
-| `setup_environment.sh` | **Enhanced setup script** with comprehensive installation and configuration | ✅ Ready |
-| `.gitignore` | **Comprehensive ignore rules** for Python, models, logs, and temporary files | ✅ Ready |
+| `requirements.txt` | **Updated dependencies** including FLUX, MV-Adapter, TRELLIS, and all necessary packages | ✅ Ready |
+| `setup_environment.sh` | **Enhanced setup script** with FLUX, MV-Adapter, and TRELLIS installation | ✅ Ready |
+| `.gitignore` | **Comprehensive ignore rules** for Python, models, logs, outputs, and temporary files | ✅ Ready |
 
 ### Model Files (Excluded from Git)
 | File | Purpose | Status |
 |------|---------|--------|
 | `trellis_model/` | TRELLIS model files (downloaded during setup) | 🚫 Excluded |
+| `MV-Adapter/checkpoints/` | MV-Adapter model weights | 🚫 Excluded |
+| `*_output/` | Pipeline output directories | 🚫 Excluded |
 | `*.png` | Generated images | 🚫 Excluded |
 | `*.ply` | Generated 3D files | 🚫 Excluded |
 | `*.log` | Log files | 🚫 Excluded |
@@ -70,12 +81,14 @@ enhanced-flux-trellis/
 - **Automated Installation**: One-command setup with error handling
 - **Environment Management**: Proper conda environment creation and activation
 - **Dependency Management**: Automatic installation of all required packages
-- **TRELLIS Integration**: Automatic TRELLIS repository setup and submodule initialization
-- **Model Download**: Automatic download of TRELLIS models
+- **Multi-Repository Support**: Automatic setup of TRELLIS and MV-Adapter repositories
+- **Model Download**: Automatic download of TRELLIS and MV-Adapter models
 - **Environment Variables**: Proper configuration of all necessary environment variables
+- **Memory Optimization**: CUDA memory management and optimization settings
 
 ### Updated Dependencies
 - **Latest Versions**: All packages updated to latest compatible versions
+- **MV-Adapter Support**: Added einops and xformers for MV-Adapter compatibility
 - **CLIP Models**: Added OpenCLIP for enhanced CLIP models
 - **Memory Optimization**: Included flash-attn and spconv for better performance
 - **3D Processing**: Complete set of 3D processing libraries
@@ -84,7 +97,8 @@ enhanced-flux-trellis/
 ### Comprehensive Gitignore
 - **Python Files**: Standard Python ignore patterns
 - **Generated Files**: Excludes all generated images, 3D files, and logs
-- **Model Files**: Excludes large model files (downloaded separately)
+- **Pipeline Outputs**: Excludes all pipeline output directories
+- **Model Files**: Excludes large model files (TRELLIS, MV-Adapter)
 - **Cache Files**: Excludes all cache and temporary files
 - **OS Files**: Excludes OS-specific files
 
@@ -108,8 +122,8 @@ enhanced-flux-trellis/
 5. **Add Topics**: Add relevant topics like `flux`, `trellis`, `3d-generation`, `ai`, `machine-learning`
 
 ### Recommended Repository Settings
-- **Description**: "Enhanced FLUX + TRELLIS 3D Generation Pipeline with CLIP guidance and quality optimizations"
-- **Topics**: `flux`, `trellis`, `3d-generation`, `ai`, `machine-learning`, `computer-vision`, `pytorch`
+- **Description**: "Enhanced FLUX + MV-Adapter + TRELLIS 3D Generation Pipeline with multi-view synthesis and quality optimizations"
+- **Topics**: `flux`, `mv-adapter`, `trellis`, `3d-generation`, `ai`, `machine-learning`, `computer-vision`, `pytorch`, `multi-view`
 - **License**: MIT License
 - **Issues**: Enabled
 - **Discussions**: Enabled
@@ -118,7 +132,8 @@ enhanced-flux-trellis/
 ## 📊 File Sizes and Considerations
 
 ### Large Files (Excluded)
-- `trellis_model/`: ~10-20GB (downloaded during setup)
+- `trellis_model/`: ~14GB (downloaded during setup)
+- `MV-Adapter/checkpoints/`: ~5GB (downloaded during setup)
 - Generated images: ~1-5MB each
 - Generated 3D files: ~10-50MB each
 - Log files: ~1-10KB each
